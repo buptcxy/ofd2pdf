@@ -37,6 +37,42 @@ ofd2pdf/
 
 - JDK 11+
 - Maven 3.6+
+- Python 3 + fonttools（用于从系统 TTC 字体提取 TTF）
+
+### 准备字体文件
+
+字体文件未包含在仓库中，需自行准备。在 `src/main/resources/fonts/` 目录下放置以下 TTF 字体文件：
+
+| 文件名 | 来源 | 说明 |
+|--------|------|------|
+| SimSun.ttf | 从 macOS `/System/Library/Fonts/Supplemental/Songti.ttc` 提取 | 宋体，核心字体 |
+| STSong.ttf | 从 macOS `/System/Library/Fonts/Supplemental/Songti.ttc` 提取 | 华文宋体 |
+
+提取方法（需安装 fonttools：`pip3 install fonttools`）：
+
+```python
+from fontTools.ttLib import TTCollection
+import os
+
+ttc = TTCollection('/System/Library/Fonts/Supplemental/Songti.ttc')
+for i, font in enumerate(ttc.fonts):
+    name = ''
+    for record in font['name'].names:
+        if record.nameID == 1:
+            try:
+                name = record.toUnicode()
+                break
+            except:
+                pass
+    if '宋体-简' in name and '常规体' in name:
+        font.save('SimSun.ttf')
+    elif '华文宋体' in name:
+        font.save('STSong.ttf')
+```
+
+将提取的 `SimSun.ttf` 和 `STSong.ttf` 放入 `src/main/resources/fonts/` 目录。
+
+> 也可直接使用 Windows 字体：将 `simsun.ttc` 放入字体目录，并修改 `FontConfig.java` 中的映射路径。
 
 ### 构建与运行
 

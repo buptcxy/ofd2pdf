@@ -9,3 +9,6 @@ target/
 .project
 .classpath
 *.log
+
+# 字体文件需自行准备，放入 src/main/resources/fonts/ 目录
+src/main/resources/fonts/*.ttf

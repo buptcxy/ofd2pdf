@@ -44,17 +44,20 @@ public class FontConfig {
 
             FontLoader fontLoader = FontLoader.getInstance();
 
-            // 扫描字体目录
+            // macOS提取的SimHei.ttf有兼容性问题（标题乱码），不能用于黑体映射。
+            // 只有Docker环境（/app/fonts/）下的文泉驿SimHei.ttf才可用。
+            boolean isDockerEnv = Files.exists(Path.of("/app/fonts"));
+            boolean hasSimHei = isDockerEnv && Files.exists(fontPath.resolve("SimHei.ttf"));
+            boolean hasSimSun = Files.exists(fontPath.resolve("SimSun.ttf"));
+            boolean hasSTSong = Files.exists(fontPath.resolve("STSong.ttf"));
+
+            // Docker里的文泉驿字体可以整目录扫描；macOS本地不要扫描整目录，
+            // 避免OFDRW自动匹配到不兼容的SimHei.ttf。
             File dir = fontPath.toFile();
-            if (dir.exists() && dir.isDirectory()) {
+            if (isDockerEnv && dir.exists() && dir.isDirectory()) {
                 fontLoader.scanFontDir(dir);
                 log.info("已扫描字体目录: {}", dir.getAbsolutePath());
             }
-
-            // 检测可用的字体文件
-            boolean hasSimHei = Files.exists(fontPath.resolve("SimHei.ttf"));
-            boolean hasSimSun = Files.exists(fontPath.resolve("SimSun.ttf"));
-            boolean hasSTSong = Files.exists(fontPath.resolve("STSong.ttf"));
 
             // 主字体：优先用SimHei（Docker/文泉驿），否则用SimSun（macOS）
             String heitiPath = hasSimHei

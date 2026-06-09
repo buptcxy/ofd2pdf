@@ -1,4 +1,4 @@
-# OFD 转 PDF 工具
+# OFD 转 PDF 在线工具
 
 基于 Spring Boot + OFDRW 的 OFD 转 PDF 在线转换工具，支持网页拖拽上传 OFD 文件，一键转换为 PDF 下载。
 
@@ -9,35 +9,39 @@
 | Spring Boot 2.7.18 | Web 框架 |
 | OFDRW 2.3.7 (ofdrw-full) | OFD 转 PDF 核心库，开源免费，无水印无广告 |
 | iText 7 (OFDRW 内置) | PDF 生成引擎 |
+| Docker | 容器化部署，预装中文字体 |
 
 ## 项目结构
 
 ```
 ofd2pdf/
 ├── pom.xml                                          # Maven 依赖配置
+├── Dockerfile                                       # Docker 多阶段构建
+├── render.yaml                                      # Render 部署配置
+├── docker-compose.yml                               # Docker Compose 编排
+├── nginx.conf                                       # Nginx 反向代理配置
+├── deploy.sh                                        # 本地 Docker 部署脚本
 ├── src/main/java/com/ofd2pdf/
 │   ├── Ofd2PdfApplication.java                      # Spring Boot 启动类
 │   ├── config/
 │   │   ├── AppConfig.java                           # Spring 配置类
-│   │   └── FontConfig.java                          # 字体映射配置
+│   │   └── FontConfig.java                          # 字体映射配置（自适应环境）
 │   └── controller/
 │       └── OfdConvertController.java                # OFD 转换 REST 接口
 ├── src/main/resources/
 │   ├── application.properties                       # 应用配置
-│   ├── fonts/
-│   │   ├── SimSun.ttf                               # 宋体字体（从 macOS TTC 提取）
-│   │   └── STSong.ttf                               # 华文宋体字体
+│   ├── fonts/                                       # 字体目录（需自行准备，已gitignore）
 │   └── static/
 │       └── index.html                               # 前端拖拽上传页面
 ```
 
-## 快速开始
+## 快速开始（本地开发）
 
 ### 环境要求
 
 - JDK 11+
 - Maven 3.6+
-- Python 3 + fonttools（用于从系统 TTC 字体提取 TTF）
+- Python 3 + fonttools（用于从 macOS 系统 TTC 字体提取 TTF）
 
 ### 准备字体文件
 
@@ -52,7 +56,6 @@ ofd2pdf/
 
 ```python
 from fontTools.ttLib import TTCollection
-import os
 
 ttc = TTCollection('/System/Library/Fonts/Supplemental/Songti.ttc')
 for i, font in enumerate(ttc.fonts):
@@ -101,39 +104,127 @@ POST /api/convert
 Content-Type: multipart/form-data
 参数: file - OFD 文件
 返回: PDF 文件流
+
+GET /api/health
+返回: "OK"（健康检查）
+```
+
+## 部署到 Render（免费）
+
+### 前置条件
+
+- GitHub 账号
+- 将代码推送到 GitHub 仓库
+
+### 部署步骤
+
+1. **登录 Render**：访问 [render.com](https://render.com)，用 GitHub 账号登录
+
+2. **创建 Web Service**：
+   - 点击 "New" → "Web Service"
+   - 连接你的 GitHub 仓库
+   - Render 会自动识别 `render.yaml` 配置
+
+3. **确认配置**：
+   - Runtime: Docker
+   - Plan: Free
+   - Region: Oregon（或新加坡）
+
+4. **部署**：点击 "Create Web Service"，Render 自动构建并部署
+
+5. **访问**：部署完成后，访问 `https://xxx.onrender.com`
+
+### 冷启动处理
+
+Render 免费版 15 分钟无请求会休眠，冷启动需 30-60 秒。解决方案：
+
+1. 注册 [UptimeRobot](https://uptimerobot.com)（免费）
+2. 添加 HTTP 监控，URL 填 `https://xxx.onrender.com/api/health`
+3. 监控间隔设为 5 分钟
+4. 这样服务会保持活跃，避免冷启动
+
+### render.yaml 说明
+
+```yaml
+services:
+  - type: web
+    name: ofd2pdf
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /api/health
+```
+
+## Docker 部署（自有服务器）
+
+### 使用 Docker Compose
+
+```bash
+# 启动（包含 Nginx 反向代理）
+docker compose up -d
+
+# 仅启动应用
+docker compose up -d ofd2pdf
+```
+
+### 手动 Docker 部署
+
+```bash
+# 构建镜像
+docker build -t ofd2pdf .
+
+# 运行容器
+docker run -d \
+  --name ofd2pdf \
+  -p 8080:8080 \
+  --memory=768m \
+  --restart unless-stopped \
+  ofd2pdf
+```
+
+### 一键部署脚本
+
+```bash
+./deploy.sh
 ```
 
 ## 字体配置说明
 
-### 问题背景
+### 多环境自适应
 
-OFD 文件中引用的中文字体（黑体、宋体、楷体等）需要系统提供对应的字体文件。macOS 的中文字体为 TTC 格式，OFDRW 无法直接加载，需要提取为 TTF 格式。
+FontConfig 会自动检测字体目录中的文件，适配不同环境：
 
-### 解决方案
+| 环境 | SimHei.ttf | SimSun.ttf | STSong.ttf | 黑体映射 |
+|------|-----------|-----------|-----------|---------|
+| macOS 本地 | 不存在（兼容性问题） | 存在 | 存在 | 用宋体替代 |
+| Docker/Linux | 存在（文泉驿） | 存在（文泉驿） | 不存在 | 用文泉驿黑体 |
 
-1. 使用 Python fonttools 从 macOS 系统 TTC 字体中提取 TTF 文件
-2. 通过 `FontLoader.addSystemFontMapping()` 将 OFD 字体名映射到 TTF 文件路径
-3. 启用相似字体替换机制作为兜底
+### Docker 中的字体处理
+
+Dockerfile 使用三阶段构建：
+1. **Maven 构建**：编译 Java 项目
+2. **字体提取**：安装 `fonts-wqy-zenhei`，用 fonttools 从 TTC 提取 TTF
+3. **运行时**：仅包含 JRE + 提取的字体文件，镜像精简
 
 ### 字体映射关系
 
-| OFD 字体名 | 映射字体文件 | 说明 |
-|------------|-------------|------|
-| 黑体 / SimHei / STHeiti | SimSun.ttf | macOS 提取的 SimHei.ttf 存在兼容性问题，暂用宋体替代 |
-| 宋体 / SimSun | SimSun.ttf | 从 macOS Songti.ttc 提取 |
-| 楷体 / KaiTi | SimSun.ttf | macOS 无楷体 TTF，用宋体替代 |
-| 仿宋 / FangSong | SimSun.ttf | 用宋体替代 |
-| 小标宋体 / STSong / 华文宋体 | STSong.ttf | 从 macOS 字体提取 |
+| OFD 字体名 | macOS 映射 | Docker 映射 |
+|------------|-----------|------------|
+| 黑体 / SimHei | SimSun.ttf | SimHei.ttf（文泉驿） |
+| 宋体 / SimSun | SimSun.ttf | SimSun.ttf（文泉驿） |
+| 楷体 / KaiTi | SimSun.ttf | SimSun.ttf |
+| 仿宋 / FangSong | SimSun.ttf | SimSun.ttf |
+| 小标宋体 / STSong | STSong.ttf | SimSun.ttf |
 
-### 自定义字体
+## 安全特性
 
-如需使用更好的字体（如 Windows 的 simhei.ttf、simsun.ttc），可通过参数指定字体目录：
-
-```bash
-java -jar target/ofd2pdf-1.0.0.jar --ofd.fonts.dir=/path/to/fonts
-```
-
-将 simhei.ttf、simsun.ttc 等字体文件放入该目录，并修改 `FontConfig.java` 中的映射即可。
+- 请求限流：60 次/分钟
+- 文件大小限制：50MB
+- 文件类型校验：仅接受 .ofd 文件
+- 临时文件自动清理
+- Docker 以非 root 用户运行
+- 健康检查接口：`/api/health`
 
 ## 测试记录
 
@@ -148,6 +239,8 @@ java -jar target/ofd2pdf-1.0.0.jar --ofd.fonts.dir=/path/to/fonts
 | 图片 | 电子发票印章 | 正确渲染 | 通过 |
 | 表格线 | 行程单表格边框 | 正确渲染 | 通过 |
 | 大文件 | 50MB 以内 OFD 文件 | 正常转换 | 通过 |
+| 限流 | 短时间内大量请求 | 返回 429 | 通过 |
+| 健康检查 | GET /api/health | 返回 "OK" | 通过 |
 
 ### 已知问题与修复记录
 

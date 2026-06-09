@@ -18,9 +18,13 @@ import java.nio.file.StandardCopyOption;
 /**
  * 字体配置：启动时从中文字体目录加载字体并配置FontLoader
  *
- * macOS系统中文字体为TTC格式，OFDRW无法加载，需要提取为TTF格式。
- * 从macOS系统TTC中提取的SimHei.ttf存在兼容性问题（标题乱码），
- * 因此黑体也使用宋体字体文件替代，确保文字内容正确显示。
+ * 支持两种环境：
+ * 1. macOS本地开发：从classpath:fonts/ 加载SimSun.ttf/STSong.ttf
+ * 2. Docker/Linux部署：从/app/fonts/ 加载文泉驿字体（SimHei.ttf/SimSun.ttf）
+ *
+ * macOS系统中文字体为TTC格式，OFDRW无法加载，需提取为TTF格式。
+ * macOS提取的SimHei.ttf存在兼容性问题（标题乱码），因此黑体也使用宋体替代。
+ * Docker中使用文泉驿字体，SimHei.ttf可用。
  */
 public class FontConfig {
 
@@ -40,38 +44,51 @@ public class FontConfig {
 
             FontLoader fontLoader = FontLoader.getInstance();
 
-            // 扫描字体目录，让FontLoader加载字体文件
+            // 扫描字体目录
             File dir = fontPath.toFile();
             if (dir.exists() && dir.isDirectory()) {
                 fontLoader.scanFontDir(dir);
                 log.info("已扫描字体目录: {}", dir.getAbsolutePath());
             }
 
-            String simSunPath = fontPath.resolve("SimSun.ttf").toAbsolutePath().toString();
-            String stSongPath = fontPath.resolve("STSong.ttf").toAbsolutePath().toString();
+            // 检测可用的字体文件
+            boolean hasSimHei = Files.exists(fontPath.resolve("SimHei.ttf"));
+            boolean hasSimSun = Files.exists(fontPath.resolve("SimSun.ttf"));
+            boolean hasSTSong = Files.exists(fontPath.resolve("STSong.ttf"));
 
-            // 黑体：使用宋体替代（macOS提取的SimHei.ttf存在兼容性问题）
-            fontLoader.addSystemFontMapping("黑体", simSunPath);
-            fontLoader.addSystemFontMapping("SimHei", simSunPath);
-            fontLoader.addSystemFontMapping("黑体-简", simSunPath);
-            fontLoader.addSystemFontMapping("STHeiti", simSunPath);
+            // 主字体：优先用SimHei（Docker/文泉驿），否则用SimSun（macOS）
+            String heitiPath = hasSimHei
+                    ? fontPath.resolve("SimHei.ttf").toAbsolutePath().toString()
+                    : fontPath.resolve("SimSun.ttf").toAbsolutePath().toString();
+            String songtiPath = fontPath.resolve("SimSun.ttf").toAbsolutePath().toString();
+            String stSongPath = hasSTSong
+                    ? fontPath.resolve("STSong.ttf").toAbsolutePath().toString()
+                    : songtiPath;
+
+            log.info("字体文件: SimHei={}, SimSun={}, STSong={}", hasSimHei, hasSimSun, hasSTSong);
+
+            // 黑体
+            fontLoader.addSystemFontMapping("黑体", heitiPath);
+            fontLoader.addSystemFontMapping("SimHei", heitiPath);
+            fontLoader.addSystemFontMapping("黑体-简", heitiPath);
+            fontLoader.addSystemFontMapping("STHeiti", heitiPath);
 
             // 宋体
-            fontLoader.addSystemFontMapping("宋体", simSunPath);
-            fontLoader.addSystemFontMapping("SimSun", simSunPath);
-            fontLoader.addSystemFontMapping("宋体-简", simSunPath);
+            fontLoader.addSystemFontMapping("宋体", songtiPath);
+            fontLoader.addSystemFontMapping("SimSun", songtiPath);
+            fontLoader.addSystemFontMapping("宋体-简", songtiPath);
 
-            // 楷体：使用宋体替代（macOS无楷体TTF）
-            fontLoader.addSystemFontMapping("楷体", simSunPath);
-            fontLoader.addSystemFontMapping("KaiTi", simSunPath);
-            fontLoader.addSystemFontMapping("KaiTi_GB2312", simSunPath);
-            fontLoader.addSystemFontMapping("STKaiti", simSunPath);
+            // 楷体
+            fontLoader.addSystemFontMapping("楷体", songtiPath);
+            fontLoader.addSystemFontMapping("KaiTi", songtiPath);
+            fontLoader.addSystemFontMapping("KaiTi_GB2312", songtiPath);
+            fontLoader.addSystemFontMapping("STKaiti", songtiPath);
 
-            // 仿宋：使用宋体替代
-            fontLoader.addSystemFontMapping("仿宋", simSunPath);
-            fontLoader.addSystemFontMapping("FangSong", simSunPath);
-            fontLoader.addSystemFontMapping("FangSong_GB2312", simSunPath);
-            fontLoader.addSystemFontMapping("STFangsong", simSunPath);
+            // 仿宋
+            fontLoader.addSystemFontMapping("仿宋", songtiPath);
+            fontLoader.addSystemFontMapping("FangSong", songtiPath);
+            fontLoader.addSystemFontMapping("FangSong_GB2312", songtiPath);
+            fontLoader.addSystemFontMapping("STFangsong", songtiPath);
 
             // 华文宋体
             fontLoader.addSystemFontMapping("小标宋体", stSongPath);
@@ -79,8 +96,8 @@ public class FontConfig {
             fontLoader.addSystemFontMapping("华文宋体", stSongPath);
 
             // 别名映射
-            fontLoader.addAliasMapping("黑体", "宋体-简");
-            fontLoader.addAliasMapping("SimHei", "宋体-简");
+            fontLoader.addAliasMapping("黑体", hasSimHei ? "黑体-简" : "宋体-简");
+            fontLoader.addAliasMapping("SimHei", hasSimHei ? "黑体-简" : "宋体-简");
             fontLoader.addAliasMapping("宋体", "宋体-简");
             fontLoader.addAliasMapping("SimSun", "宋体-简");
             fontLoader.addAliasMapping("楷体", "宋体-简");
@@ -88,12 +105,11 @@ public class FontConfig {
             fontLoader.addAliasMapping("STSong", "华文宋体");
 
             // 相似字体替换正则映射
-            fontLoader.addSimilarFontReplaceRegexMapping(".*黑.*", "宋体-简");
+            fontLoader.addSimilarFontReplaceRegexMapping(".*黑.*", hasSimHei ? "黑体-简" : "宋体-简");
             fontLoader.addSimilarFontReplaceRegexMapping(".*宋.*", "宋体-简");
             fontLoader.addSimilarFontReplaceRegexMapping(".*楷.*", "宋体-简");
             fontLoader.addSimilarFontReplaceRegexMapping(".*仿.*", "宋体-简");
 
-            // 启用相似字体替换
             FontLoader.setSimilarFontReplace(true);
 
             log.info("FontLoader字体配置完成");

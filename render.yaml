@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: ofd2pdf
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      - key: JAVA_OPTS
+        value: -Xms256m -Xmx512m -Djava.awt.headless=true
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod

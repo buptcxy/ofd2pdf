@@ -3,71 +3,72 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OFD 转 PDF 工具</title>
+    <title>OFD 转 PDF - 在线转换工具</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: #f0f2f5;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
             align-items: center;
+            padding: 40px 16px;
         }
         .container {
-            width: 560px;
+            width: 100%;
+            max-width: 520px;
             background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            padding: 36px 32px;
         }
         h1 {
             text-align: center;
             color: #1a1a1a;
-            font-size: 24px;
-            margin-bottom: 8px;
+            font-size: 22px;
+            margin-bottom: 4px;
         }
         .subtitle {
             text-align: center;
             color: #888;
             font-size: 14px;
-            margin-bottom: 32px;
+            margin-bottom: 28px;
         }
         .drop-zone {
             border: 2px dashed #d9d9d9;
-            border-radius: 8px;
-            padding: 48px 24px;
+            border-radius: 12px;
+            padding: 40px 20px;
             text-align: center;
             cursor: pointer;
             transition: all 0.3s;
             position: relative;
         }
         .drop-zone:hover, .drop-zone.dragover {
-            border-color: #1677ff;
-            background: #f0f5ff;
+            border-color: #667eea;
+            background: #f5f3ff;
         }
         .drop-zone-icon {
-            font-size: 48px;
-            color: #1677ff;
-            margin-bottom: 12px;
+            font-size: 44px;
+            margin-bottom: 10px;
         }
         .drop-zone-text {
-            color: #666;
-            font-size: 16px;
+            color: #555;
+            font-size: 15px;
         }
         .drop-zone-hint {
             color: #aaa;
             font-size: 13px;
-            margin-top: 8px;
+            margin-top: 6px;
         }
         .drop-zone input[type="file"] {
             display: none;
         }
         .file-info {
-            margin-top: 16px;
-            padding: 12px 16px;
+            margin-top: 14px;
+            padding: 10px 14px;
             background: #f6f8fa;
-            border-radius: 6px;
+            border-radius: 8px;
             display: none;
             align-items: center;
             gap: 10px;
@@ -84,29 +85,31 @@
         .file-info .size {
             font-size: 12px;
             color: #999;
+            white-space: nowrap;
         }
         .btn {
             display: block;
             width: 100%;
-            margin-top: 20px;
+            margin-top: 18px;
             padding: 12px;
             border: none;
-            border-radius: 6px;
+            border-radius: 8px;
             font-size: 16px;
+            font-weight: 500;
             cursor: pointer;
             transition: all 0.3s;
         }
         .btn-primary {
-            background: #1677ff;
+            background: linear-gradient(135deg, #667eea, #764ba2);
             color: #fff;
         }
-        .btn-primary:hover { background: #0958d9; }
+        .btn-primary:hover { opacity: 0.9; }
         .btn-primary:disabled {
-            background: #b3d9ff;
+            background: #ccc;
             cursor: not-allowed;
         }
         .progress-bar {
-            margin-top: 16px;
+            margin-top: 14px;
             height: 4px;
             background: #e8e8e8;
             border-radius: 2px;
@@ -116,30 +119,71 @@
         .progress-bar.show { display: block; }
         .progress-bar-inner {
             height: 100%;
-            background: #1677ff;
+            background: linear-gradient(90deg, #667eea, #764ba2);
             width: 0%;
             transition: width 0.3s;
+            border-radius: 2px;
         }
         .message {
             margin-top: 12px;
             padding: 10px 14px;
-            border-radius: 6px;
+            border-radius: 8px;
             font-size: 14px;
             display: none;
         }
         .message.error { display: block; background: #fff2f0; color: #cf1322; border: 1px solid #ffccc7; }
         .message.success { display: block; background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+        .tips {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid #f0f0f0;
+        }
+        .tips h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .tips ul {
+            list-style: none;
+            padding: 0;
+        }
+        .tips li {
+            font-size: 13px;
+            color: #999;
+            padding: 3px 0;
+            padding-left: 16px;
+            position: relative;
+        }
+        .tips li::before {
+            content: "·";
+            position: absolute;
+            left: 4px;
+            font-weight: bold;
+        }
+        .footer {
+            margin-top: 24px;
+            text-align: center;
+            color: rgba(255,255,255,0.6);
+            font-size: 12px;
+        }
+        @media (max-width: 480px) {
+            body { padding: 20px 12px; }
+            .container { padding: 28px 20px; }
+            h1 { font-size: 20px; }
+            .drop-zone { padding: 30px 16px; }
+            .drop-zone-icon { font-size: 36px; }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>OFD 转 PDF</h1>
-        <p class="subtitle">拖入或选择 OFD 文件，一键转换为 PDF</p>
+        <p class="subtitle">免费在线转换，无需注册，文件不上传到服务器存储</p>
 
         <div class="drop-zone" id="dropZone">
             <div class="drop-zone-icon">📄</div>
             <div class="drop-zone-text">将 OFD 文件拖拽到此处</div>
-            <div class="drop-zone-hint">或点击选择文件</div>
+            <div class="drop-zone-hint">或点击选择文件（最大 50MB）</div>
             <input type="file" id="fileInput" accept=".ofd">
         </div>
 
@@ -155,7 +199,19 @@
         </div>
 
         <div class="message" id="message"></div>
+
+        <div class="tips">
+            <h3>使用说明</h3>
+            <ul>
+                <li>支持 .ofd 格式的电子发票、电子公文等文件</li>
+                <li>转换后的 PDF 无水印，可直接打印</li>
+                <li>文件仅在转换时临时处理，不会保存到服务器</li>
+                <li>转换完成后自动下载 PDF 文件</li>
+            </ul>
+        </div>
     </div>
+
+    <div class="footer">OFD 转 PDF 在线工具 · 基于开源项目 OFDRW</div>
 
     <script>
         const dropZone = document.getElementById('dropZone');
@@ -189,6 +245,10 @@
             if (!file) return;
             if (!file.name.toLowerCase().endsWith('.ofd')) {
                 showMessage('请选择 .ofd 格式的文件', 'error');
+                return;
+            }
+            if (file.size > 50 * 1024 * 1024) {
+                showMessage('文件大小不能超过 50MB', 'error');
                 return;
             }
             selectedFile = file;
@@ -241,6 +301,10 @@
 
                 progressInner.style.width = '90%';
 
+                if (resp.status === 429) {
+                    throw new Error('请求过于频繁，请稍后再试');
+                }
+
                 if (!resp.ok) {
                     const text = await resp.text();
                     throw new Error(text || '转换失败');
@@ -249,7 +313,6 @@
                 const blob = await resp.blob();
                 progressInner.style.width = '100%';
 
-                // 下载PDF
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;

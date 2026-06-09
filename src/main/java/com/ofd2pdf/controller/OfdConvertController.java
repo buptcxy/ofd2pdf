@@ -10,9 +10,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicLong;
 
 @RestController
 @RequestMapping("/api")
@@ -21,10 +21,32 @@ public class OfdConvertController {
 
     private static final Logger log = LoggerFactory.getLogger(OfdConvertController.class);
 
+    private static final long MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+
+    // 简易限流：每分钟最多60次请求
+    private final AtomicLong requestCount = new AtomicLong(0);
+    private volatile long lastResetTime = System.currentTimeMillis();
+    private static final long RATE_LIMIT = 60;
+    private static final long RATE_WINDOW_MS = 60_000;
+
+    @GetMapping("/health")
+    public ResponseEntity<String> health() {
+        return ResponseEntity.ok("OK");
+    }
+
     @PostMapping("/convert")
     public ResponseEntity<?> convertOfdToPdf(@RequestParam("file") MultipartFile file) {
+        // 限流检查
+        if (!checkRateLimit()) {
+            return ResponseEntity.status(429).body("请求过于频繁，请稍后再试");
+        }
+
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().body("请选择OFD文件");
+        }
+
+        if (file.getSize() > MAX_FILE_SIZE) {
+            return ResponseEntity.badRequest().body("文件大小不能超过50MB");
         }
 
         String originalFilename = file.getOriginalFilename();
@@ -35,20 +57,15 @@ public class OfdConvertController {
         Path tempOfd = null;
         Path tempPdf = null;
         try {
-            // 将上传的OFD文件保存到临时文件
             tempOfd = Files.createTempFile("ofd_", ".ofd");
             file.transferTo(tempOfd.toFile());
 
-            // 创建临时PDF输出文件
             tempPdf = Files.createTempFile("pdf_", ".pdf");
 
-            // 执行OFD转PDF
             ConvertHelper.toPdf(tempOfd, tempPdf);
 
-            // 读取PDF文件内容
             byte[] pdfBytes = Files.readAllBytes(tempPdf);
 
-            // 生成PDF文件名
             String pdfFilename = originalFilename.substring(0, originalFilename.lastIndexOf('.')) + ".pdf";
 
             return ResponseEntity.ok()
@@ -65,9 +82,17 @@ public class OfdConvertController {
             log.error("处理文件时出错", e);
             return ResponseEntity.internalServerError().body("处理失败: " + e.getMessage());
         } finally {
-            // 清理临时文件
             try { if (tempOfd != null) Files.deleteIfExists(tempOfd); } catch (Exception ignored) {}
             try { if (tempPdf != null) Files.deleteIfExists(tempPdf); } catch (Exception ignored) {}
         }
+    }
+
+    private boolean checkRateLimit() {
+        long now = System.currentTimeMillis();
+        if (now - lastResetTime > RATE_WINDOW_MS) {
+            lastResetTime = now;
+            requestCount.set(0);
+        }
+        return requestCount.incrementAndGet() <= RATE_LIMIT;
     }
 }

@@ -9,29 +9,13 @@ RUN mvn clean package -DskipTests -B
 # 阶段2: 字体提取
 FROM python:3.11-slim AS font-extractor
 RUN pip install --no-cache-dir fonttools
-RUN mkdir -p /output/fonts
 # 安装中文字体包
 RUN apt-get update && \
     apt-get install -y --no-install-recommends fonts-wqy-zenhei && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 # 从TTC提取TTF
-RUN python3 -c "\
-from fontTools.ttLib import TTCollection; \
-ttc = TTCollection('/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'); \
-for i, font in enumerate(ttc.fonts): \
-    name = ''; \
-    for record in font['name'].names: \
-        if record.nameID == 1: \
-            try: name = record.toUnicode(); break; \
-            except: pass; \
-    print(f'Font {i}: {name}'); \
-    if 'Micro Hei' in name: \
-        font.save('/output/fonts/SimHei.ttf'); \
-        print(f'  -> saved as SimHei.ttf'); \
-    elif 'Zen Hei' in name and 'Sharp' not in name: \
-        font.save('/output/fonts/SimSun.ttf'); \
-        print(f'  -> saved as SimSun.ttf'); \
-"
+COPY scripts/extract_fonts.py /tmp/extract_fonts.py
+RUN python3 /tmp/extract_fonts.py
 
 # 阶段3: 运行时镜像
 FROM eclipse-temurin:11-jre-jammy

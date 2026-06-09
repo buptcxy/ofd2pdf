@@ -20,11 +20,11 @@ import java.nio.file.StandardCopyOption;
  *
  * 支持两种环境：
  * 1. macOS本地开发：从classpath:fonts/ 加载SimSun.ttf/STSong.ttf
- * 2. Docker/Linux部署：从/app/fonts/ 加载文泉驿字体（SimHei.ttf/SimSun.ttf）
+ * 2. Docker/Linux部署：从/app/fonts/ 加载AR PL UMing字体（SimSun.ttf/STSong.ttf）
  *
  * macOS系统中文字体为TTC格式，OFDRW无法加载，需提取为TTF格式。
  * macOS提取的SimHei.ttf存在兼容性问题（标题乱码），因此黑体也使用宋体替代。
- * Docker中使用文泉驿字体，SimHei.ttf可用。
+ * Docker中默认也使用宋体/明体风格字体，避免票面文字过粗。
  */
 public class FontConfig {
 
@@ -45,13 +45,13 @@ public class FontConfig {
             FontLoader fontLoader = FontLoader.getInstance();
 
             // macOS提取的SimHei.ttf有兼容性问题（标题乱码），不能用于黑体映射。
-            // 只有Docker环境（/app/fonts/）下的文泉驿SimHei.ttf才可用。
+            // Render/Docker默认不生成SimHei.ttf，黑体也映射到宋体/明体风格字体。
             boolean isDockerEnv = Files.exists(Path.of("/app/fonts"));
             boolean hasSimHei = isDockerEnv && Files.exists(fontPath.resolve("SimHei.ttf"));
             boolean hasSimSun = Files.exists(fontPath.resolve("SimSun.ttf"));
             boolean hasSTSong = Files.exists(fontPath.resolve("STSong.ttf"));
 
-            // Docker里的文泉驿字体可以整目录扫描；macOS本地不要扫描整目录，
+            // Docker里的开源字体可以整目录扫描；macOS本地不要扫描整目录，
             // 避免OFDRW自动匹配到不兼容的SimHei.ttf。
             File dir = fontPath.toFile();
             if (isDockerEnv && dir.exists() && dir.isDirectory()) {
@@ -59,7 +59,7 @@ public class FontConfig {
                 log.info("已扫描字体目录: {}", dir.getAbsolutePath());
             }
 
-            // 主字体：优先用SimHei（Docker/文泉驿），否则用SimSun（macOS）
+            // 主字体：如果显式提供了可用SimHei则使用，否则用SimSun保持较细的票面效果
             String heitiPath = hasSimHei
                     ? fontPath.resolve("SimHei.ttf").toAbsolutePath().toString()
                     : fontPath.resolve("SimSun.ttf").toAbsolutePath().toString();

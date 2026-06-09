@@ -11,7 +11,7 @@ FROM python:3.11-slim AS font-extractor
 RUN pip install --no-cache-dir fonttools
 # 安装中文字体包
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends fonts-wqy-zenhei && \
+    apt-get install -y --no-install-recommends fonts-arphic-uming && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 # 从TTC提取TTF
 COPY scripts/extract_fonts.py /tmp/extract_fonts.py

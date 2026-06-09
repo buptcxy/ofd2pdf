@@ -198,24 +198,24 @@ FontConfig 会自动检测字体目录中的文件，适配不同环境：
 | 环境 | SimHei.ttf | SimSun.ttf | STSong.ttf | 黑体映射 |
 |------|-----------|-----------|-----------|---------|
 | macOS 本地 | 不存在（兼容性问题） | 存在 | 存在 | 用宋体替代 |
-| Docker/Linux | 存在（文泉驿） | 存在（文泉驿） | 不存在 | 用文泉驿黑体 |
+| Docker/Linux | 不生成 | 存在（AR PL UMing） | 存在（AR PL UMing） | 用宋体/明体替代 |
 
 ### Docker 中的字体处理
 
 Dockerfile 使用三阶段构建：
 1. **Maven 构建**：编译 Java 项目
-2. **字体提取**：安装 `fonts-wqy-zenhei`，用 fonttools 从 TTC 提取 TTF
+2. **字体提取**：安装 `fonts-arphic-uming`，用 fonttools 从 TTC 提取 TTF
 3. **运行时**：仅包含 JRE + 提取的字体文件，镜像精简
 
 ### 字体映射关系
 
 | OFD 字体名 | macOS 映射 | Docker 映射 |
 |------------|-----------|------------|
-| 黑体 / SimHei | SimSun.ttf | SimHei.ttf（文泉驿） |
-| 宋体 / SimSun | SimSun.ttf | SimSun.ttf（文泉驿） |
+| 黑体 / SimHei | SimSun.ttf | SimSun.ttf（AR PL UMing） |
+| 宋体 / SimSun | SimSun.ttf | SimSun.ttf（AR PL UMing） |
 | 楷体 / KaiTi | SimSun.ttf | SimSun.ttf |
 | 仿宋 / FangSong | SimSun.ttf | SimSun.ttf |
-| 小标宋体 / STSong | STSong.ttf | SimSun.ttf |
+| 小标宋体 / STSong | STSong.ttf | STSong.ttf（AR PL UMing） |
 
 ## 安全特性
 

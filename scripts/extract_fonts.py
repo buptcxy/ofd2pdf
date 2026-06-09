@@ -1,10 +1,23 @@
 from pathlib import Path
 
-from fontTools.ttLib import TTCollection
+from fontTools.ttLib import TTCollection, TTFont
 
 
-TTC_PATH = Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
+FONT_CANDIDATES = [
+    Path("/usr/share/fonts/truetype/arphic/uming.ttc"),
+    Path("/usr/share/fonts/truetype/arphic/uming.ttf"),
+    Path("/usr/share/fonts/opentype/arphic/uming.ttc"),
+]
 OUTPUT_DIR = Path("/output/fonts")
+
+
+def first_existing_font():
+    for path in FONT_CANDIDATES:
+        if path.exists():
+            return path
+    raise RuntimeError(
+        "No UMing font found. Expected fonts-arphic-uming to provide uming.ttc."
+    )
 
 
 def font_family_name(font):
@@ -17,6 +30,20 @@ def font_family_name(font):
     return ""
 
 
+def load_first_font(path):
+    if path.suffix.lower() == ".ttc":
+        collection = TTCollection(path)
+        for index, font in enumerate(collection.fonts):
+            print(f"Font {index}: {font_family_name(font)}")
+        if not collection.fonts:
+            raise RuntimeError(f"No fonts found in {path}")
+        return collection.fonts[0]
+
+    font = TTFont(path)
+    print(f"Font: {font_family_name(font)}")
+    return font
+
+
 def save_font(font, filename):
     target = OUTPUT_DIR / filename
     font.save(target)
@@ -26,36 +53,14 @@ def save_font(font, filename):
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    collection = TTCollection(TTC_PATH)
-    fallback_font = None
-    saved_simhei = False
-    saved_simsun = False
+    font_path = first_existing_font()
+    print(f"Using font source: {font_path}")
+    font = load_first_font(font_path)
 
-    for index, font in enumerate(collection.fonts):
-        name = font_family_name(font)
-        print(f"Font {index}: {name}")
-
-        if fallback_font is None:
-            fallback_font = font
-
-        if "Micro Hei" in name and not saved_simhei:
-            save_font(font, "SimHei.ttf")
-            saved_simhei = True
-
-        if "Zen Hei" in name and "Sharp" not in name and not saved_simsun:
-            save_font(font, "SimSun.ttf")
-            saved_simsun = True
-
-    if fallback_font is None:
-        raise RuntimeError(f"No fonts found in {TTC_PATH}")
-
-    if not saved_simhei:
-        print("SimHei match not found; using first font as fallback")
-        save_font(fallback_font, "SimHei.ttf")
-
-    if not saved_simsun:
-        print("SimSun match not found; using first font as fallback")
-        save_font(fallback_font, "SimSun.ttf")
+    # Keep Render visually close to macOS local output: use a Ming/Song-style
+    # regular font for both Songti and STSong, and do not emit SimHei.ttf.
+    save_font(font, "SimSun.ttf")
+    save_font(font, "STSong.ttf")
 
 
 if __name__ == "__main__":

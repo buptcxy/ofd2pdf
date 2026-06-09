@@ -1,5 +1,5 @@
 # 阶段1: Maven构建
-FROM maven:3.8-openjdk-11 AS builder
+FROM maven:3.9-eclipse-temurin-11 AS builder
 WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline -B
@@ -34,7 +34,7 @@ for i, font in enumerate(ttc.fonts): \
 "
 
 # 阶段3: 运行时镜像
-FROM openjdk:11-jre-slim
+FROM eclipse-temurin:11-jre-jammy
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends fontconfig curl && \
